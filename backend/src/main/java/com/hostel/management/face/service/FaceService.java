@@ -103,6 +103,7 @@ public class FaceService
                 .photoPath(response.getPhotoPath())
                 .registeredBy(RegisteredBy.WARDEN)
                 .embedding(embeddingJason)
+                .isActive(true)
                 .build();
         faceEmbeddingRepository.save(faceEmbedding);
         student.setAccountStatus(AccountStatus.FACE_APPROVAL_PENDING);

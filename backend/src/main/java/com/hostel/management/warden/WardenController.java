@@ -17,7 +17,7 @@ public class WardenController {
         this.wardenService = wardenService;
     }
 
-    @GetMapping("/faces/peding")
+    @GetMapping("/faces/pending")
     public List<PendingFaceResponse> pendingFaceResponse()
     {
         return wardenService.pendingFaceResponse();

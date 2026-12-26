@@ -3,7 +3,9 @@ package com.hostel.management.attendance.service;
 import com.hostel.management.attendance.dto.AttendanceStatusResponse;
 import com.hostel.management.attendance.dto.LocationVerificationResult;
 import com.hostel.management.attendance.dto.MarkAttendanceResponse;
+import com.hostel.management.attendance.entity.AttendanceLog;
 import com.hostel.management.attendance.entity.AttendanceSession;
+import com.hostel.management.attendance.entity.MarkedBy;
 import com.hostel.management.attendance.location.LocationVerifier;
 import com.hostel.management.attendance.repository.AttendanceLogRepository;
 import com.hostel.management.attendance.repository.AttendanceSessionRepository;
@@ -17,6 +19,7 @@ import com.hostel.management.hostel.Hostel;
 import com.hostel.management.student.entity.Student;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
@@ -99,7 +102,7 @@ public class AttendanceService {
                     AttendanceSession session = AttendanceSession.builder()
                             .sessionDate(today)
                             .windowStart(LocalTime.of(8, 30))
-                            .windowEnd(LocalTime.of(12, 30))
+                            .windowEnd(LocalTime.of(19, 00))
                             .hostel(hostel)
                             .createdAt(LocalDateTime.now())
                             .build();
@@ -108,8 +111,16 @@ public class AttendanceService {
                 });
     }
 
-    public MarkAttendanceResponse markAttendance(MultipartFile photo, Double latitude, Double longitude) {
+    @Transactional
+    public MarkAttendanceResponse markAttendance(
+            MultipartFile photo,
+            Double latitude,
+            Double longitude) {
+
+        // 1. Get current student
         Student student = commonService.getCurrentStudent();
+
+        // 2. Validate student
         if (student.getAccountStatus() != AccountStatus.ACTIVE) {
             return MarkAttendanceResponse.builder()
                     .success(false)
@@ -117,11 +128,29 @@ public class AttendanceService {
                     .build();
         }
 
+        // 3. Validate photo
+        if (photo == null || photo.isEmpty()) {
+            return MarkAttendanceResponse.builder()
+                    .success(false)
+                    .message("Photo is required")
+                    .build();
+        }
+
+        // 4. Validate location data
+        if (latitude == null || longitude == null) {
+            return MarkAttendanceResponse.builder()
+                    .success(false)
+                    .message("Location is required")
+                    .build();
+        }
+
+        // 5. Get today's attendance session
         AttendanceSession session =
                 getOrCreateTodaySession(
                         student.getRoom().getHostel()
                 );
 
+        // 6. Check attendance window
         LocalTime now = LocalTime.now();
 
         if (now.isBefore(session.getWindowStart())
@@ -133,6 +162,7 @@ public class AttendanceService {
                     .build();
         }
 
+        // 7. Check duplicate attendance
         if (attendanceLogRepository.existsByStudentRollNoAndSessionId(
                 student.getRollNo(),
                 session.getId())) {
@@ -143,6 +173,7 @@ public class AttendanceService {
                     .build();
         }
 
+        // 8. Verify student's location
         LocationVerificationResult locationResult =
                 locationVerifier.verify(
                         student,
@@ -157,6 +188,7 @@ public class AttendanceService {
                     .build();
         }
 
+        // 9. Get active face embedding
         FaceEmbedding embedding =
                 faceEmbeddingRepository
                         .findByStudentRollNoAndIsActiveTrue(
@@ -165,6 +197,7 @@ public class AttendanceService {
                         .orElseThrow(() ->
                                 new RuntimeException("Active face not found"));
 
+        // 10. Verify face using Python service
         VerifyFaceResponse response =
                 faceClient.verifyFace(
                         photo,
@@ -172,14 +205,36 @@ public class AttendanceService {
                         embedding.getEmbedding()
                 );
 
-        if (response.getConfidence() < faceVerificationThreshold) {
+        // 11. Check confidence threshold
+        if (!response.isSuccess()
+                || response.getConfidence() < faceVerificationThreshold) {
+
             return MarkAttendanceResponse.builder()
                     .success(false)
-                    .message("Face verification failed")
+                    .message(response.getMessage() != null
+                            ? response.getMessage()
+                            : "Face verification failed")
                     .build();
         }
 
+        // 12. Create attendance log
+        AttendanceLog attendanceLog = AttendanceLog.builder()
+                .student(student)
+                .session(session)
+                .confidence((double) response.getConfidence())
+                .latitude(latitude)
+                .longitude(longitude)
+                .markedAt(LocalDateTime.now())
+                .markedBy(MarkedBy.STUDENT)
+                .build();
 
-        return null;
+        // 13. Save attendance
+        attendanceLogRepository.save(attendanceLog);
+
+        // 14. Return success
+        return MarkAttendanceResponse.builder()
+                .success(true)
+                .message("Attendance marked successfully")
+                .build();
     }
 }
