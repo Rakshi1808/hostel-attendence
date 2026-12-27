@@ -70,6 +70,7 @@ public class SecurityConfig {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/auth/login").permitAll()
                 .requestMatchers("/students/activation/**").permitAll()
+                .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/warden/**").hasRole("WARDEN")
                 .requestMatchers("/attendance/**").hasRole("STUDENT")
                 .requestMatchers("/face/**").hasRole("STUDENT")
