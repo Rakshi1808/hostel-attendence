@@ -1,6 +1,7 @@
 package com.hostel.management.attendance.service;
 
 import com.hostel.management.attendance.dto.AttendanceStatusResponse;
+import com.hostel.management.attendance.dto.CreateSessionRequest;
 import com.hostel.management.attendance.dto.LocationVerificationResult;
 import com.hostel.management.attendance.dto.MarkAttendanceResponse;
 import com.hostel.management.attendance.entity.AttendanceLog;
@@ -16,6 +17,7 @@ import com.hostel.management.face.FaceEmbeddingRepository;
 import com.hostel.management.face.client.FaceClient;
 import com.hostel.management.face.dto.VerifyFaceResponse;
 import com.hostel.management.hostel.Hostel;
+import com.hostel.management.hostel.HostelRepository;
 import com.hostel.management.student.entity.Student;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Optional;
 
 @Service
 public class AttendanceService {
@@ -35,13 +38,14 @@ public class AttendanceService {
     private final LocationVerifier locationVerifier;
     private final FaceClient    faceClient;
     private final FaceEmbeddingRepository faceEmbeddingRepository;
+    private final HostelRepository hostelRepository;
     @Value("${face.verification.threshold}")
     private float faceVerificationThreshold;
 
     public AttendanceService (AttendanceSessionRepository attendanceSessionRepository,
                               AttendanceLogRepository attendanceLogRepository, CommonService commonService,
                               LocationVerifier locationVerifier, FaceClient faceClient,
-                              FaceEmbeddingRepository faceEmbeddingRepository)
+                              FaceEmbeddingRepository faceEmbeddingRepository, HostelRepository hostelRepository)
     {
         this.attendanceSessionRepository=attendanceSessionRepository;
         this.attendanceLogRepository=attendanceLogRepository;
@@ -49,6 +53,7 @@ public class AttendanceService {
         this.locationVerifier=locationVerifier;
         this.faceClient=faceClient;
         this.faceEmbeddingRepository=faceEmbeddingRepository;
+        this.hostelRepository = hostelRepository;
     }
 
     public AttendanceStatusResponse checkAttendanceEligibility() {
@@ -63,8 +68,17 @@ public class AttendanceService {
 
         Hostel hostel = student.getRoom().getHostel();
 
-        AttendanceSession session =
-                getOrCreateTodaySession(hostel);
+        Optional<AttendanceSession> optionalSession = attendanceSessionRepository
+                .findBySessionDateAndHostelId(LocalDate.now(), hostel.getId());
+
+        if (optionalSession.isEmpty()) {
+            return AttendanceStatusResponse.builder()
+                    .eligible(false)
+                    .message("No attendance session scheduled for today")
+                    .build();
+        }
+
+        AttendanceSession session = optionalSession.get();
 
         LocalTime now = LocalTime.now();
 
@@ -92,17 +106,28 @@ public class AttendanceService {
                 .message("Attendance is available")
                 .build();
     }
+    public AttendanceSession createOrGetTodaySession(CreateSessionRequest request) {
+        if (request.getWindowStart() == null || request.getWindowEnd() == null) {
+            throw new IllegalArgumentException("windowStart and windowEnd are required");
+        }
+        if (!request.getWindowStart().isBefore(request.getWindowEnd())) {
+            throw new IllegalArgumentException("windowStart must be before windowEnd");
+        }
 
-    private AttendanceSession getOrCreateTodaySession(Hostel hostel) {
-        LocalDate today = LocalDate.now();
+        Hostel hostel = hostelRepository.findById(request.getHostelId())
+                .orElseThrow(() -> new RuntimeException("Hostel not found: " + request.getHostelId()));
+
+        LocalDate date = (request.getSessionDate() != null)
+                ? request.getSessionDate()
+                : LocalDate.now();
 
         return attendanceSessionRepository
-                .findBySessionDateAndHostelId(today, hostel.getId())
+                .findBySessionDateAndHostelId(date, hostel.getId())
                 .orElseGet(() -> {
                     AttendanceSession session = AttendanceSession.builder()
-                            .sessionDate(today)
-                            .windowStart(LocalTime.of(8, 30))
-                            .windowEnd(LocalTime.of(19, 00))
+                            .sessionDate(date)
+                            .windowStart(request.getWindowStart())
+                            .windowEnd(request.getWindowEnd())
                             .hostel(hostel)
                             .createdAt(LocalDateTime.now())
                             .build();
@@ -145,10 +170,21 @@ public class AttendanceService {
         }
 
         // 5. Get today's attendance session
-        AttendanceSession session =
-                getOrCreateTodaySession(
-                        student.getRoom().getHostel()
+        // 5. Get today's attendance session
+        Optional<AttendanceSession> optionalSession = attendanceSessionRepository
+                .findBySessionDateAndHostelId(
+                        LocalDate.now(),
+                        student.getRoom().getHostel().getId()
                 );
+
+        if (optionalSession.isEmpty()) {
+            return MarkAttendanceResponse.builder()
+                    .success(false)
+                    .message("No attendance session scheduled for today")
+                    .build();
+        }
+
+        AttendanceSession session = optionalSession.get();
 
         // 6. Check attendance window
         LocalTime now = LocalTime.now();

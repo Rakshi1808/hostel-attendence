@@ -202,9 +202,11 @@ public class GlobalExceptionHandler
                 .body(error);
     }
 
-
-
-
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<ApiErrorResponse> handleRuntime(RuntimeException ex) {
+        return ResponseEntity.badRequest().body(
+                ApiErrorResponse.builder().status(400).message(ex.getMessage()).build());
+    }
 
 
 }

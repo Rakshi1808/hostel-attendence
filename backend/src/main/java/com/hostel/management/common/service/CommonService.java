@@ -35,9 +35,9 @@ public class CommonService
     public Warden getCurrentWarden()
     {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        Integer username = Integer.valueOf(authentication.getName());
-        return wardenRepository.findById(username)
-                .orElseThrow(() -> new StudentNotFoundException("Warden Not Found"));
+        String email = authentication.getName();
+        return wardenRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Warden not found: " + email));
     }
 
     public Admin getCurrentAdmin()

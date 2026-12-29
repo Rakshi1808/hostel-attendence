@@ -13,4 +13,7 @@ public interface StudentRepository extends JpaRepository<Student, String> {
             Integer hostelId,
             AccountStatus accountStatus
     );
+
+
+
 }

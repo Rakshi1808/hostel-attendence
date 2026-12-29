@@ -14,3 +14,12 @@ photos/
 backend/target/
 *.imlnode_modules/ 
 .vscode/ 
+
+
+
+*.iml
+uploads/
+backend/src/main/resources/application.properties
+fr-service/.venv/
+
+frontend/

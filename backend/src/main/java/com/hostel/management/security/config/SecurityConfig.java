@@ -18,6 +18,13 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.http.HttpMethod;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hostel.management.common.response.ApiErrorResponse;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.MediaType;
+import java.io.IOException;
 
 import java.util.List;
 
@@ -28,10 +35,27 @@ public class SecurityConfig {
     private final CustomUserDetailsService customUserDetailsService;
     private final JwtFilter jwtFilter;
 
-    public SecurityConfig(CustomUserDetailsService customUserDetailsService, JwtFilter jwtFilter) {
+    private final ObjectMapper objectMapper;
+
+    public SecurityConfig(CustomUserDetailsService customUserDetailsService,
+                          JwtFilter jwtFilter,
+                          ObjectMapper objectMapper) {
         this.customUserDetailsService = customUserDetailsService;
         this.jwtFilter = jwtFilter;
+        this.objectMapper = objectMapper;
     }
+
+    // helper method
+    private void writeError(HttpServletResponse response, int status, String message) throws IOException {
+        response.setStatus(status);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        ApiErrorResponse error = ApiErrorResponse.builder()
+                .status(status)
+                .message(message)
+                .build();
+        response.getWriter().write(objectMapper.writeValueAsString(error));
+    }
+
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -66,10 +90,23 @@ public class SecurityConfig {
 
         http.sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-
+        http.exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) ->
+                        writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
+                                "Authentication required. Please log in with a valid token."))
+                .accessDeniedHandler((request, response, accessDeniedException) ->
+                        writeError(response, HttpServletResponse.SC_FORBIDDEN,
+                                "Access denied. You do not have permission to access this resource."))
+        );
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/auth/login").permitAll()
+                .requestMatchers("/error").permitAll()
                 .requestMatchers("/students/activation/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/programmes/**").authenticated()
+                .requestMatchers(HttpMethod.POST, "/programmes/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/programmes/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/programmes/**").hasRole("ADMIN")
+                .requestMatchers("/students/**").hasRole("STUDENT")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/warden/**").hasRole("WARDEN")
                 .requestMatchers("/attendance/**").hasRole("STUDENT")

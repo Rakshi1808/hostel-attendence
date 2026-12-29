@@ -71,22 +71,22 @@ public class StudentService
                 .orElseThrow(() -> new StudentNotFoundException("Student Not Found!"));
     }
 
-    private StudentProfileResponse mapToProfileResponse(
-            Student student)
-    {
+    private StudentProfileResponse mapToProfileResponse(Student student) {
         ParentContact parentContact = parentContactRepository.findByStudentRollNo(student.getRollNo());
+        Room room = student.getRoom();
+
         return StudentProfileResponse.builder()
                 .rollNo(student.getRollNo())
                 .name(student.getName())
                 .personalEmail(student.getPersonalEmail())
                 .studentPhone(student.getStudentPhone())
-                .programme(student.getProgramme().getProgrammeName())
+                .programme(student.getProgramme() != null ? student.getProgramme().getProgrammeName() : null)
                 .yearOfStudy(student.getYearOfStudy())
-                .hostelName(student.getRoom().getHostel().getName())
-                .roomNo(student.getRoom().getRoomNo())
-                .parentName(parentContact.getParentName())
-                .parentPhone(parentContact.getParentPhone())
-                .relation(parentContact.getRelation())
+                .hostelName(room != null && room.getHostel() != null ? room.getHostel().getName() : null)
+                .roomNo(room != null ? room.getRoomNo() : null)
+                .parentName(parentContact != null ? parentContact.getParentName() : null)
+                .parentPhone(parentContact != null ? parentContact.getParentPhone() : null)
+                .relation(parentContact != null ? parentContact.getRelation() : null)
                 .accountStatus(student.getAccountStatus())
                 .build();
     }
@@ -245,5 +245,10 @@ public class StudentService
 
         return mapToProfileResponse(student);
 
+    }
+
+    public StudentProfileResponse getCurrentStudentProfile() {
+        Student student = commonService.getCurrentStudent();
+        return mapToProfileResponse(student);
     }
 }

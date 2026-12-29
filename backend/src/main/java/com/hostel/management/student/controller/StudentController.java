@@ -18,25 +18,18 @@ public class StudentController
         this.studentService = studentService;
     }
 
-    @PostMapping
-    public ResponseEntity<StudentSummaryResponse> createStudent(@Valid @RequestBody StudentCreateRequest studentCreateRequest)
-    {
-        StudentSummaryResponse studentSummaryResponse = studentService.createStudent(studentCreateRequest);
-
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(studentSummaryResponse);
+    @GetMapping("/me")
+    public ResponseEntity<StudentProfileResponse> getMyProfile() {
+        return ResponseEntity.ok(studentService.getCurrentStudentProfile());
     }
 
+    // send activation code to warden
     @PostMapping("/activation/{rollNo}")
-    public ResponseEntity<ActivationGenerateResponse> generateActivationCode
-            (@PathVariable String rollNo)
-    {
-        ActivationGenerateResponse activationGenerateResponse = studentService.generateActivationCode(rollNo);
-
+    public ResponseEntity<String> generateActivationCode(@PathVariable String rollNo) {
+        studentService.generateActivationCode(rollNo);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(activationGenerateResponse);
+                .body("Activation code requested. Please ask your warden for the code.");
     }
 
     @PutMapping("/activation")
