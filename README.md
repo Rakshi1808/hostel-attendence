@@ -131,7 +131,7 @@ We are actively improving this system beyond **v1**. Planned upcoming features i
 
 | Name | Role & Contributions | GitHub | LinkedIn |
 | :--- | :--- | :--- | :--- |
-| **Toshib Ansari** | Backend Development, System Design & REST API Architecture | [@cancek](https://github.com/cancek) | [LinkedIn](https://www.linkedin.com/in/toshib-ansari-89ba863a7) |
+| **Toshib Ansari** | Backend Development, System Design & REST API Architecture | [@cancek](https://github.com/toshib2808) | [LinkedIn](https://www.linkedin.com/in/toshib-ansari-89ba863a7) |
 | **AMARAGONDA Rakshitha Goud** | Python Face Verification Service, Database Design & Frontend Development | [@Rakshi1808](https://github.com/Rakshi1808) | [LinkedIn](https://www.linkedin.com/in/rakshitha-goud-b465b123a) |
 
 ---
