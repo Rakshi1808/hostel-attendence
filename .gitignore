@@ -21,5 +21,3 @@ backend/target/
 uploads/
 backend/src/main/resources/application.properties
 fr-service/.venv/
-
-frontend/
